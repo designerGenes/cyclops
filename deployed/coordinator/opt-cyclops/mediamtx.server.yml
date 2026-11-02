@@ -14,9 +14,9 @@ webrtcAddress: :8889
 webrtcHandshakeTimeout: 10s
 webrtcTrackGatherTimeout: 2s
 webrtcSTUNGatherTimeout: 5s
-webrtcLocalUDPAddress: :8189
-webrtcLocalTCPAddress: :8189
-webrtcAdditionalHosts: [cyclops]
+webrtcLocalUDPAddress: :8190
+webrtcLocalTCPAddress: :8190
+webrtcAdditionalHosts: [100.110.159.78]
 
 hls: yes
 hlsAddress: :8888
