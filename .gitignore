@@ -44,3 +44,4 @@ apps/cyclops-ios/Cyclops.xcodeproj/
 apps/coordinator-api/src/cyclops_coordinator/static/assets/
 apps/coordinator-api/src/cyclops_coordinator/static/index.html
 .soupignore
+apps/cyclops-ios/Info.plist
