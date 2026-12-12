@@ -14,8 +14,9 @@ options:
 packages:
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
-    # Default branch is `latest`; pin a released milestone for reproducibility.
-    from: "158.0.0"
+    # 158 had a track-renderer delivery issue for WHEP-received H264;
+    # 137 is the widely-deployed stable milestone.
+    from: "137.0.0"
 
 targets:
   Cyclops:

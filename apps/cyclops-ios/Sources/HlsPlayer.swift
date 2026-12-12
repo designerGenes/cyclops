@@ -20,7 +20,12 @@ struct HlsPlayer: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerContainerView {
         let view = PlayerContainerView()
         view.backgroundColor = .black
-        let player = AVPlayer(url: url)
+        let item = AVPlayerItem(url: url)
+        // Low-latency live HLS: only allow ~1s of client buffering (the host
+        // already serves 1s segments) and preserve live-position semantics.
+        item.preferredForwardBufferDuration = 1.0
+        item.automaticallyPreservesTimeOffsetFromLive = true
+        let player = AVPlayer(playerItem: item)
         let layer = AVPlayerLayer(player: player)
         layer.videoGravity = .resizeAspect
         view.layer.addSublayer(layer)

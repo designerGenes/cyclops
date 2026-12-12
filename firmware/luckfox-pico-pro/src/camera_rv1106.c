@@ -29,8 +29,7 @@ typedef struct {
     pthread_t thread;
     atomic_bool running;
     bool configured;
-    int fps;                /* target wire rate for this stream */
-    long long next_tx_us;   /* monotonic us at which the next frame may TX */
+    long long next_pts_us;  /* synthetic strictly-increasing PTS */
 } encoder_stream_t;
 
 struct eye_camera {
@@ -110,8 +109,6 @@ static int stream_start(encoder_stream_t *stream, int width, int height, int fps
     MPP_CHN_S source = {RK_ID_VI, 0, stream->vi_channel};
     MPP_CHN_S destination = {RK_ID_VENC, 0, stream->venc_channel};
     memset(&vi_attr, 0, sizeof(vi_attr));
-    stream->fps = fps;
-    stream->next_tx_us = 0;
     vi_attr.stIspOpt.u32BufCount = 3;
     vi_attr.stIspOpt.enMemoryType = VI_V4L2_MEMORY_TYPE_DMABUF;
     vi_attr.stSize.u32Width = (RK_U32)width;
@@ -131,10 +128,10 @@ static int stream_start(encoder_stream_t *stream, int width, int height, int fps
     memset(&venc_attr, 0, sizeof(venc_attr));
     venc_attr.stRcAttr.enRcMode = VENC_RC_MODE_H264CBR;
     venc_attr.stRcAttr.stH264Cbr.u32BitRate = (RK_U32)bitrate_kbps;
-    venc_attr.stRcAttr.stH264Cbr.u32Gop = (RK_U32)(fps > 2 ? fps / 2 : fps);
+    venc_attr.stRcAttr.stH264Cbr.u32Gop = (RK_U32)fps;
     venc_attr.stVencAttr.enType = RK_VIDEO_ID_AVC;
     venc_attr.stVencAttr.enPixelFormat = RK_FMT_YUV420SP;
-    venc_attr.stVencAttr.u32Profile = H264E_PROFILE_MAIN;
+    venc_attr.stVencAttr.u32Profile = H264E_PROFILE_BASELINE;
     venc_attr.stVencAttr.u32PicWidth = (RK_U32)width;
     venc_attr.stVencAttr.u32PicHeight = (RK_U32)height;
     venc_attr.stVencAttr.u32VirWidth = (RK_U32)width;
@@ -146,6 +143,7 @@ static int stream_start(encoder_stream_t *stream, int width, int height, int fps
     receive.s32RecvPicNum = -1;
     if (RK_MPI_VENC_StartRecvFrame(stream->venc_channel, &receive) != RK_SUCCESS ||
         RK_MPI_SYS_Bind(&source, &destination) != RK_SUCCESS) return -1;
+    stream->next_pts_us = 0;
     stream->configured = true;
     return 0;
 }
@@ -159,21 +157,14 @@ static void *stream_frames(void *argument) {
     while (atomic_load(&stream->running)) {
         if (RK_MPI_VENC_GetStream(stream->venc_channel, &frame, 200000) == RK_SUCCESS) {
             const uint8_t *data = RK_MPI_MB_Handle2VirAddr(frame.pstPack->pMbBlk);
-            struct timespec ts;
-            long long now_us = 0;
-            if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
-                now_us = (long long)ts.tv_sec * 1000000LL + ts.tv_nsec / 1000;
-            /* Wire-rate gate: the VI source runs at the sensor native rate and
-             * this SDK ignores s32DstFrameRate, so the target frame rate is
-             * enforced here. Emit at most `fps` frames per second; every frame
-             * is still released so VENC never backs up. */
-            if (data != NULL && stream->session != NULL &&
-                now_us >= stream->next_tx_us) {
+            if (data != NULL && stream->session != NULL)
+                /* Re-stamp with a synthetic monotonic PTS: the VENC u64PTS is
+                 * bursty/out-of-order under load, and iOS's render scheduler
+                 * drops every out-of-order frame (Chrome tolerates them). */
                 (void)rtsp_tx_video(stream->session, data,
-                                    (int)frame.pstPack->u32Len, frame.pstPack->u64PTS);
-                if (stream->fps > 0)
-                    stream->next_tx_us = now_us + 1000000LL / stream->fps;
-            }
+                                    (int)frame.pstPack->u32Len,
+                                    (uint64_t)stream->next_pts_us);
+            stream->next_pts_us += 33000;   /* ~30fps on the wire */
             if (stream->rtsp != NULL) (void)rtsp_do_event(stream->rtsp);
             (void)RK_MPI_VENC_ReleaseStream(stream->venc_channel, &frame);
         }
