@@ -30,6 +30,12 @@ test-results/
 /deployed/coordinator/opt-cyclops/data/
 /deployed/eyes/*/camnode.toml
 
+# Xcode
+**/xcuserdata/
+*.xcuserstate
+DerivedData/
+apps/cyclops-ios/Cyclops.xcodeproj/
+
 # Local tooling and OS residue
 .release-tools/
 .DS_Store

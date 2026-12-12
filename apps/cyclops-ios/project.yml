@@ -1,0 +1,43 @@
+# Cyclops iOS — XcodeGen project spec.
+#
+#   brew install xcodegen        # if not already
+#   xcodegen generate            # -> Cyclops.xcodeproj
+#   open Cyclops.xcodeproj       # set your signing team, run
+
+name: Cyclops
+options:
+  bundleIdPrefix: com.cyclops
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    # Default branch is `latest`; pin a released milestone for reproducibility.
+    from: "158.0.0"
+
+targets:
+  Cyclops:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - Sources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Cyclops
+        UILaunchScreen: {}
+        # The coordinator serves plain HTTP on the private LAN/tailnet; ATS
+        # would otherwise block http://192.168.1.18:8080. Personal, no-cloud app.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cyclops.app
+        SWIFT_VERSION: "5.10"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: WebRTC

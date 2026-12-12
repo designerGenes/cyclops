@@ -128,6 +128,16 @@ button,select{font-family:inherit}
   font-size:.74rem}
 .tray button:hover{color:var(--txt);border-color:var(--iris)}
 
+/* Hidden tiles stay on the wall as a minimized header strip; ↥ restores them. */
+.tile .b-show{display:none}
+.tile.minimized{height:auto !important}
+.tile.minimized .viewport,
+.tile.minimized .tile-ctl,
+.tile.minimized .resize-handle{display:none}
+.tile.minimized .b-hide{display:none}
+.tile.minimized .b-show{display:inline-block;margin-left:.5rem}
+.tile.minimized .tile-head{opacity:.85}
+
 @media (max-width:640px){
   .mark h1{letter-spacing:.3em}
   .bar-actions{gap:.5rem}

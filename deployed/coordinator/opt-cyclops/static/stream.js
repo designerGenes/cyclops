@@ -544,6 +544,12 @@ function makeTile(node) {
     saveLayout(); render();
   });
 
+  /* unhide (minimized strip) */
+  el.querySelector('.b-show').addEventListener('click', () => {
+    layout.hidden = layout.hidden.filter(n => n !== node.name);
+    saveLayout(); render();
+  });
+
   /* drag reorder */
   const handle = el.querySelector('.drag');
   handle.addEventListener('dragstart', (e) => {
@@ -627,12 +633,12 @@ function render() {
     const t = tiles.get(name);
     const hidden = layout.hidden.includes(name);
     if (hidden) {
-      if (t.el.parentNode) t.el.remove();
       if (t.pc) { t.pc.close(); t.pc = null; }
-    } else {
-      stack.appendChild(t.el);
-      if (!t.pc && !t.paused && t.connected && !t.connecting && t.node.stream_ready === true) t.connect();
+    } else if (!t.pc && !t.paused && t.connected && !t.connecting && t.node.stream_ready === true) {
+      t.connect();
     }
+    stack.appendChild(t.el);
+    t.el.classList.toggle('minimized', hidden);
   }
   trayItems.innerHTML = '';
   tray.hidden = layout.hidden.length === 0;
