@@ -1,4 +1,0 @@
-# Nmap 7.99 scan initiated Sat Dec 12 06:24:22 2026 as: nmap -O -oA ./-sV 192.168.1.197
-Host: 192.168.1.197 ()	Status: Up
-Host: 192.168.1.197 ()	Ports: 22/open/tcp//ssh///, 23/open/tcp//telnet///, 5555/open/tcp//freeciv///, 8800/open/tcp//sunwebadmin///	Ignored State: closed (996)	OS: Linux 4.15 - 5.19|OpenWrt 21.02 (Linux 5.4)|MikroTik RouterOS 7.2 - 7.5 (Linux 5.6.3)	Seq Index: 258	IP ID Seq: All zeros
-# Nmap done at Sat Dec 12 06:24:25 2026 -- 1 IP address (1 host up) scanned in 2.15 seconds
