@@ -4,6 +4,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# The HLS rewind ring lives in /dev/shm (tmpfs) so the SD card sees no wear;
+# recreate it at every boot — tmpfs is wiped on reboot.
+ExecStartPre=/bin/mkdir -p /dev/shm/mediamtx-hls
 ExecStart=/opt/mediamtx/mediamtx /opt/cyclops/mediamtx.server.yml
 Restart=always
 RestartSec=2

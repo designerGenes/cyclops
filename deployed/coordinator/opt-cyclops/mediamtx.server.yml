@@ -23,7 +23,13 @@ hls: yes
 hlsAddress: :8888
 hlsVariant: mpegts
 hlsSegmentDuration: 1s
-hlsSegmentCount: 7
+# Rolling scrub-back ring: MediaMTX keeps the last 20 s of every camera as
+# 1 s segments in tmpfs, remixed continuously even while nobody watches
+# (that's what makes server-side "rewind" possible). /dev/shm is RAM — the
+# boot disk (SD) never sees these writes.
+hlsSegmentCount: 20
+hlsAlwaysRemux: yes
+hlsDirectory: /dev/shm/mediamtx-hls
 
 rtmp: no
 srt: no

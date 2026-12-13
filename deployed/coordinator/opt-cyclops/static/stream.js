@@ -37,6 +37,24 @@ const STALL_MS = 15000;
 const FIRST_FRAME_TIMEOUT = 20000;
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 30000;
+const REWIND_SECONDS = 12;
+
+/* hls.js (vendored at /static/hls.min.js) is only needed for browsers
+   without native mpegts HLS support (Chrome/Firefox); Safari/iOS go native. */
+let _hlsJsPromise = null;
+function loadHlsJs() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (!_hlsJsPromise) {
+    _hlsJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/static/hls.min.js';
+      s.onload = () => resolve(window.Hls);
+      s.onerror = () => { _hlsJsPromise = null; reject(new Error('hls.js load failed')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _hlsJsPromise;
+}
 
 /* ---------------- WHEP ---------------- */
 function waitForIceGathering(pc, timeoutMs) {
@@ -165,6 +183,7 @@ function applyState(t) {
   else if (t.paused) msg = 'PAUSED';
   else if (!n.online) msg = 'EYE OFFLINE';
   else if (t.connState === 'live') msg = null;
+  else if (t.connState === 'rewind') msg = null;
   else if (t.connState === 'connecting') msg = 'CONNECTING…';
   else if (t.connState === 'nosignal') msg = 'NO SIGNAL — RETRYING';
   else msg = 'RECONNECTING';
@@ -195,6 +214,7 @@ function makeTile(node) {
   const t = {
     el, node, pc: null, paused: false, retry: null,
     connected: true, connecting: false,
+    rewinding: false,
     connState: 'idle', downGrace: null, stopWatch: null,
     whepFails: 0, useHlsFallback: false,
     zoom: 1, panX: 0, panY: 0,
@@ -430,6 +450,63 @@ function makeTile(node) {
     }
   });
 
+  /* rewind: replay the last N seconds from the server-side HLS ring, then
+     jump back to live. The same element the live transport plays into is
+     reused, so zoom/rotation keep working during replay. */
+  const bRewind = el.querySelector('.b-rewind');
+  let rewindHls = null;
+  const rewindTarget = () => (t.rotatePipeline && t.source ? t.source : t.video);
+  const nativeHls = () => !!t.video.canPlayType('application/vnd.apple.mpegurl');
+  const endRewind = () => {
+    if (!t.rewinding) return;
+    const dst = rewindTarget();
+    dst.removeEventListener('ended', endRewind);
+    if (rewindHls) { try { rewindHls.destroy(); } catch { /* */ } rewindHls = null; }
+    dst.removeAttribute('src');
+    dst.srcObject = null;
+    dst.load();
+    t.rewinding = false;
+    bRewind.textContent = `⏪ ${REWIND_SECONDS}s`;
+    bRewind.classList.remove('live-return');
+    bRewind.title = 'replay the last 12 s from the ring buffer, then jump back to live';
+    if (t.connected && !t.paused && t.node && t.node.stream_ready === true) connect();
+    else setConn('idle');
+  };
+  const startRewind = async () => {
+    if (t.rewinding) { endRewind(); return; }
+    teardown();
+    if (t.stopWatch) { t.stopWatch(); t.stopWatch = null; }
+    t.rewinding = true;
+    bRewind.textContent = 'LIVE';
+    bRewind.classList.add('live-return');
+    bRewind.title = 'jump back to live';
+    setConn('rewind');
+    const url = `/api/rewind/${node.name}/window?offset=0&duration=${REWIND_SECONDS}&nocache=${Date.now()}`;
+    try {
+      let hls = null;
+      if (!nativeHls()) hls = await loadHlsJs();
+      const dst = rewindTarget();
+      dst.removeAttribute('src');
+      dst.srcObject = null;
+      dst.addEventListener('ended', endRewind);
+      if (hls) {
+        rewindHls = new hls({ backBufferLength: 20 });
+        rewindHls.loadSource(url);
+        rewindHls.attachMedia(dst);
+        rewindHls.once(hls.Events.ERROR, (_e, data) => {
+          if (data && data.fatal) { rewindHls = null; endRewind(); }
+        });
+      } else {
+        dst.src = url;
+        dst.load();
+      }
+      dst.play().catch(() => {});
+    } catch {
+      endRewind();
+    }
+  };
+  bRewind.addEventListener('click', () => { startRewind(); });
+
   /* zoom + pan */
   const applyZoom = () => {
     const m = (t.zoom - 1) / (2 * t.zoom);
@@ -609,7 +686,7 @@ function updateTile(t, node) {
     t.telemetry.textContent = 'OFFLINE';
   }
   applyState(t);
-  if (node.stream_ready === true && prevReady !== true && t.connected && !t.paused && !t.pc && !t.connecting) {
+  if (node.stream_ready === true && prevReady !== true && t.connected && !t.paused && !t.rewinding && !t.pc && !t.connecting) {
     t.connect();
   }
 }
@@ -634,7 +711,7 @@ function render() {
     const hidden = layout.hidden.includes(name);
     if (hidden) {
       if (t.pc) { t.pc.close(); t.pc = null; }
-    } else if (!t.pc && !t.paused && t.connected && !t.connecting && t.node.stream_ready === true) {
+    } else if (!t.pc && !t.paused && t.connected && !t.rewinding && !t.connecting && t.node.stream_ready === true) {
       t.connect();
     }
     stack.appendChild(t.el);

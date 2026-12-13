@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CYCLOPS — stream wall</title>
-<link rel="stylesheet" href="/static/stream.css?v=14">
+<link rel="stylesheet" href="/static/stream.css?v=15">
 </head>
 <body>
 <header class="bar">
@@ -49,6 +49,7 @@
     <div class="tile-ctl">
       <button class="b-connect" title="connect/disconnect from stream">connect</button>
       <button class="b-stream" title="play/pause video">stream</button>
+      <button class="b-rewind" title="replay the last 12 s from the ring buffer, then jump back to live">⏪ 12s</button>
       <button class="b-pause" title="pause/resume stream" hidden>pause</button>
       <button class="b-zoom-out" title="zoom out">−</button>
       <span class="zoomval">1.0×</span>
@@ -84,6 +85,6 @@
   </article>
 </template>
 
-<script src="/static/stream.js?v=21"></script>
+<script src="/static/stream.js?v=22"></script>
 </body>
 </html>

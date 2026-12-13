@@ -15,6 +15,7 @@ from .config import load
 from .detector import DetectorPool
 from .mediamtx import CentralMTX
 from .registry import Registry, SAFE_NAME
+from .rewind import build_window, segment_path
 from .config import DATA_DIR
 
 cfg = load()
@@ -392,6 +393,37 @@ def restart_proxy(name: str):
     with _health_lock:
         _health.pop(name, None)
     return {"ok": True}
+
+
+@app.get("/api/rewind/{name}/window")
+def rewind_window(name: str, request: Request,
+                  offset: int = 12, duration: int = 12):
+    """A short VOD playlist covering [now-offset-duration, now-offset) of the
+    HLS ring — i.e. the last `duration` seconds ending `offset` seconds ago.
+    Players treat it as a fixed clip; re-attaching the live feed is the
+    jump-back-to-live."""
+    if not SAFE_NAME.match(name) or name not in {n.name for n in registry.all()}:
+        raise HTTPException(404, "unknown node")
+    offset = max(0, min(offset, 120))
+    duration = max(1, min(duration, 120))
+    base = str(request.base_url).rstrip("/") + f"/api/rewind/{name}"
+    pl = build_window(name, offset, duration, base)
+    if pl is None:
+        raise HTTPException(503,
+                            "rewind ring not warm yet (needs ~30 s after start)")
+    return Response(content=pl, media_type="application/vnd.apple.mpegurl",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/rewind/{name}/seg/{fname}")
+def rewind_seg(name: str, fname: str):
+    if not SAFE_NAME.match(name) or name not in {n.name for n in registry.all()}:
+        raise HTTPException(404, "unknown node")
+    path = segment_path(name, fname)
+    if path is None:
+        raise HTTPException(404, "segment rotated out of the ring")
+    return FileResponse(path, media_type="video/mp2t",
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/debug/detect/{name}")

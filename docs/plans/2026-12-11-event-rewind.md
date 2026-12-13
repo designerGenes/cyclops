@@ -103,3 +103,26 @@ without continuous NVR.
   evaluation data).
 - Playback UI entry point rides the [hub declutter](2026-12-11-hub-ui-declutter.md)
   control sheet.
+
+## Implementation status (2026-12-12 — v1 shipped)
+
+The clarified scrub-back requirement is implemented coordinator-side and live:
+
+- **Ring:** MediaMTX `hlsAlwaysRemux: yes`, 1.5 s mpegts segments,
+  `hlsSegmentCount: 20`, `hlsDirectory: /dev/shm/mediamtx-hls` (tmpfs — the
+  Pi boots from SD, so the ring writes zero bytes to flash). Ring verified
+  rolling: MEDIA-SEQUENCE advances 0.67 seg/s per camera. ~30 MB RAM per eye.
+- **API** (`cyclops/rewind.py`):
+  - `GET /api/rewind/{name}/window?offset=N&duration=M` → VOD playlist over
+    the ring's own segments covering `[offset+duration, offset]` seconds
+    back, vendor/master-playlist aware, ENDLIST-terminated. 503 while cold.
+  - `GET /api/rewind/{name}/seg/{f}` → serves the tmpfs segment (200/404 as
+    it rotates out).
+- **Hub wall:** per-tile `⏪ 12s` button → replays the last 12 s through the
+  same decode path (zoom/rotation intact), auto-jumps to live at clip end;
+  button becomes `LIVE` during replay for immediate return. `hls.min.js`
+  vendored (mock-dep-free Chrome/Firefox support; Safari/iOS native).
+- **Verified:** ffprobe over the API — h264 1280×720@30, ~13.4 s clips;
+  scrub variant `offset=8&duration=10` works; both eyes serve windows.
+- **Not yet done (later phases):** iOS app playback integration, event
+  sealing + index, retention/pruning of sealed clips, longer-ring tuning.
