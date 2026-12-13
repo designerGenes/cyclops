@@ -1,8 +1,19 @@
 # Plan: Rewind ability after person detected
 
-**Date:** 2026-12-11
+**Date:** 2026-12-11 (requirements clarified 2026-12-12)
 **Source:** `FEATURES/dailies/2026_12_11_improvements.md`, item 7
 **Priority:** Medium-High
+
+## Clarified requirements (2026-12-12)
+
+Owner's next feature after iOS timestamp-parity: **scrub back 5–10 s on a live
+stream, and jump back to real-time from a rewound position.** Broader than the
+original event-triggered rewind: a rolling short buffer available on demand,
+with a "LIVE" jump affordance, in the iOS app (and the hub).
+
+Simplification vs. the event-sealed design: a 5–10 s window is small enough to
+hold entirely in memory server-side (no disk ring needed for the scrub itself;
+event sealing can reuse the same buffer).
 
 ## Goal
 

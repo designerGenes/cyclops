@@ -44,6 +44,13 @@ if grep -q "CONFIG_WATCHDOG_NOWAYOUT" "$DEF"; then
 else
 	echo "CONFIG_WATCHDOG_NOWAYOUT=y" >> "$DEF"
 fi
+# WireGuard needs a TUN device; the stock kernel has it unset, which is why
+# tailscaled runs in userspace-networking mode today.
+if grep -q "CONFIG_TUN" "$DEF"; then
+	sed -i "s/.*CONFIG_TUN.*/CONFIG_TUN=y/" "$DEF"
+else
+	echo "CONFIG_TUN=y" >> "$DEF"
+fi
 # incremental builds reuse objs_kernel/.config, so patch it too
 CFG=/sdk/sysdrv/source/objs_kernel/.config
 if [ -f "$CFG" ]; then
@@ -51,6 +58,11 @@ if [ -f "$CFG" ]; then
 		sed -i "s/.*CONFIG_WATCHDOG_NOWAYOUT.*/CONFIG_WATCHDOG_NOWAYOUT=y/" "$CFG"
 	else
 		echo "CONFIG_WATCHDOG_NOWAYOUT=y" >> "$CFG"
+	fi
+	if grep -q "CONFIG_TUN" "$CFG"; then
+		sed -i "s/.*CONFIG_TUN.*/CONFIG_TUN=y/" "$CFG"
+	else
+		echo "CONFIG_TUN=y" >> "$CFG"
 	fi
 fi
 echo "  wdt override: $(grep -c "&wdt" "$DTS")"

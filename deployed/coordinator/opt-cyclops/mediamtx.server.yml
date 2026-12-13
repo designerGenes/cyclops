@@ -1,7 +1,7 @@
 # Central MediaMTX on the Pi 5. Paths are added at runtime by Cyclops
 # (one proxy per registered eye); browsers play them via WebRTC/WHEP
 # on :8889. HLS on :8888 is kept as a fallback player.
-logLevel: debug
+logLevel: info
 api: yes
 apiAddress: 127.0.0.1:9997
 
@@ -22,7 +22,7 @@ webrtcIPsFromInterfaces: false
 hls: yes
 hlsAddress: :8888
 hlsVariant: mpegts
-hlsSegmentDuration: 500ms
+hlsSegmentDuration: 1s
 hlsSegmentCount: 7
 
 rtmp: no
